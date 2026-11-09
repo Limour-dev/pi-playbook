@@ -100,9 +100,14 @@ for t in SPY QQQ; do
   "$SK/optioncharts/bin/optioncharts" oi $t --exp "$FRIDAY:w" --format csv | tail -n +2 | sort -t, -k5 -gr | head -14
 done
 
-# ⑤ 逐行权价的 GEX 分布（找正/负 gamma 节点；SPY、QQQ 必查）
-"$SK/optioncharts/bin/optioncharts" gex SPY --exp "$FRIDAY:w" --top 12 --format csv
-"$SK/optioncharts/bin/optioncharts" gex QQQ --exp "$FRIDAY:w" --top 12 --format csv
+# ⑤ 逐行权价的 GEX 阶梯（找正/负 gamma 节点，以及"正负分界"到底在哪一格）
+#    必须用 --top 300+：默认 --top 40 只给最厚的格，会把区间内的薄格漏掉（曾漏 SPY 747/751/754），
+#    而"正负分界"、"垫子/井交替"恰恰由这些薄格决定。落盘前存盘，逐档读：
+for t in SPY QQQ GLD IBIT TLT; do
+  "$SK/optioncharts/bin/optioncharts" gex $t --exp "$FRIDAY:w" --top 400 --format csv > /tmp/gex_$t.csv
+done
+awk -F, '$3>=735 && $3<=770' /tmp/gex_SPY.csv | sort -t, -k3 -g    # 只看现价附近那段阶梯
+#    `--strike-range PCT` 不可用（parse_error: chart_exposure_data not found），只能用 --top + awk
 
 # ⑥ 加密与宏观腿（tradingview，多周期各跑一次；只取 stdout，别用 2>&1）
 for tf in W 1D 4h; do
@@ -271,6 +276,7 @@ done
 | 两个数据源同一指标对不上（QQQ put wall 749 vs 730；GLD EM 1.64% vs 1.52%） | **同一指标只取单一来源**：墙位/flip/max pain 取 `options-gex`，成交量/OI/PCR/±1EM 归一化取 `optioncharts`，各自标注来源与时刻，**不并列进同一张表** |
 | `put_wall` 的两源分歧表现为「一个在现价上方、一个在下方」（QQQ 680 vs 713） | 不是矛盾而是**选档口径不同**：og 取「现价下方最近的厚 put 档」、oc 取「put gamma/持仓最大档」。墙位字形沿用 og，但表注+正文写出 oc 那一档的几何位置（在上方则是磁铁）。**oc 的 put wall 落在现价上方时，先确认它是否「最大 put OI 档」——是就按磁铁处理** |
 | `options-gex` 的 `--dte` 对 `levels`/`walls`/`gex` 无效 | `--dte` 只作用于 `expiries` 与 `scan`；要钉到期日就用 `--exp` |
+| `optioncharts gex --strike-range PCT` 不可用 | 实测报 `{"ok":false,"error":{"code":"parse_error","message":"inline variable chart_exposure_data not found in the fragment"}}`。要看某段行权价的完整阶梯：`--top 300`（或 400）后自己 `awk -F, '$3>=A && $3<=B'` 过滤；默认 `--top 40` 会漏掉区间内的薄格（曾漏掉 SPY 747/751/754 等，导致读错「正负分界」位置） |
 | `options-gex` 输出格式只有 `pretty` / `compact` / `table` | `--format json` 直接 usage 错、`exit=2`；`pretty` 本身就是缩进 JSON（要结构化就重定向再 parse） |
 | `scan` 带 `--exp` 会**关掉 `sign_flips`** | 要期限结构就单跑一次不带 `--exp` 的 `scan --dte N --max-exp M` |
 | `sign_flips: []` 有两种含义 | 一是「没有相邻反号」，二是**所有到期日同号**。回看各行正负号：全负/全正本身是强信号 |
@@ -298,6 +304,7 @@ done
 - **跨链判「恐慌退了没有」必须用 σ_daily = 1EM% ÷ √DTE**，不能用 1EM 本身：日历把 1EM 拉 √(Tn/Tp) 倍、IV 又把它压回，两者常几乎抵消（实测 DTE 1→7 时 √7 = 2.646 倍 vs IV 37.04→22.66 = 0.612 倍，1EM 只从 1.47% 变 2.46% 而不是 3.89%）。**σ_daily 跨链可比**，直接回答「尖峰退了多少、有没有退回暴跌前」，比逐字比 1EM 硬得多；报告里把「暴跌前 / 恐慌日 / 本份」三列并列。
 - **换链时 OI 会整体腰斩，那是链长不是撤仓**（DTE 1→7 实测 SPY −21%、QQQ −56%、GLD −46%、IBIT −54%、TLT −54%）：必须在 §0 显式声明「OI/成交量/`net_gex` 绝对值跨链不可比」，只留方向、几何位置、`share_of_abs_total_pct` 可比。
 - **`max pain` 与 `flip` 双双落在 1EM 之外 = 本周「不可能被压住」的硬判据**：算 `(flip − 1EM 上沿)/1EM上沿` 与 `(max_pain − 上沿)/上沿`，双正 → 写「这周不是会不会被压住的问题，是往哪边加速的问题」。比只说「偏下」硬得多。
+- **反向情形（flip 与 max pain 双双落在 1EM 之内）= 本周「够得着 → 能被压住」**：与上一条是同一把尺子的两端，两者必须当成**性质变化**写、不能写成「数字变小了」。实测 11-06 → 11-09 同链（DTE 7→4）做过一次完整反转：SPY 的 flip 756.37→758.61、QQQ 的 694.75→690.58，加上两个 max pain，四个数从「全部在区间外 0.15%–2.07%」变成「全部在区间内 0.39%–1.81%」，同时 1EM 两端符号从 SPY/QQQ 的「负 / 负」翻成「正 / 负」「正 / 正」。**同一天里四个数一起从外翻到内 = 报告主结论必然反转，§7 必须明写「结论反转」而不是只列数字。**
 - **`net_gex` 大幅翻面（>0.5×|旧值|）先查 OI**：墙位 OI 没动 = 现价移动后的 gamma 重定价（GEX ∝ spot²），写「现价回到了变号线上」，**不要**写「结构转多/转空」。**再跑一次不带 `--exp` 的 `scan` 看整条曲线**：曲线单日翻负而其余混号 = 重定价；全负/全正 = 性质真的变了。**绝对值缩小 + 墙位从脚下搬到头顶 = 脚下保护被抽空（坏消息），不是「负 gamma 减轻」**。
 - **DTE 0 的 `net_gex` 当天剧烈变号**（QQQ −\$2.46B → +\$1.51B），只能读成「今日现价附近的 gamma 环境」，**不能外推到周五**。
 - **`net_gex` ≈ 0 且 spot 贴在 flip 上**（GLD −\$714K、382.25 vs 382.26）：**不给方向性读数**，写「处在正负 gamma 临界点」，结论看两侧墙位。
@@ -335,6 +342,7 @@ done
 - [ ] 每个墙位都按**几何位置**核过；同侧、贴价（±1%）、两墙同档、两墙反向贴价四种情形已按 §7.2 改写并单列表注；若 `put_wall` 在 ±1% 内已排除 ATM gamma 尖峰
 - [ ] 墙位翻转 / `net_gex` 翻面已先查 OI 与整条期限曲线；`net_gex` ≈0 未给方向性读数；DTE 0 的窄 EM 未被当成常态
 - [ ] 量 PCR 已按当日涨跌做四象限判读；跳升 >2 倍、或低于 OI PCR 的大跌日已按 §7.4 固定写法处理
+- [ ] 逐行权价明细（`oi`/`volume`/`gex`）用 `--top 300`（默认 40 会漏格），且 §0「快照分工」已声明明细抓取时刻与汇总量时刻的差
 - [ ] 同链 DTE 缩短时折算用了**实际剩余时间**，IV 变化 >10% 时乘了 IV 比例；偏差写对档位；**换链已声明「不可逐字对比」**；换链时已用 **σ_daily = 1EM% ÷ √DTE** 做「暴跌前 / 恐慌日 / 本份」三列并列，未拿 1EM 本身判恐慌退潮
 - [ ] IBIT ↔ BTC 换算用了当日**最近一根已收盘 1h/4h** 的比值，没写死、没用日线 close
 - [ ] tradingview 标了 `coverage.last`/`as_of`/`stale`，宏观指数按「截至 MM-DD」写；没用量能推断
