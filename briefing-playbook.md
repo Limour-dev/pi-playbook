@@ -132,6 +132,7 @@ miniflux entry <id>    # 单篇全文（HTML），正则去标签
 - **确实不存在就跳过**，不为它停下、也不当异常（周末节假日、cron 未跑、provider 侧失败都算）。此时主题编号顺延，一周回顾编为最后一段。**判定「它是否失败」看 `briefing-playbook/run-options-$(date +%F).log` 的末行**：`产物: 缺失（… 未生成，已尝试 2 次）` 即当天没有期权日报，直接跳过、不必再等（本次 05:00 首跑 `read ECONNRESET`、05:17 重试报 `File not found: …/options-briefing-playbook.md`，两次 exit=1）。
 - **周一按设计没有期权日报**：cron 是 `0 5 * * 2-6`（周二至周六），周日与周一两个清晨都不跑，所以周一的简报天然缺 ⑨ 段，主题顺延到 ⑨ 一周回顾。不要为它等待或当成异常。
 - 同一结论昨天已引用过：只写变化（翻转/触发/兑现），不复述。
+- **期权日报比简报晚落盘也照常引用**：本次 05:51 写出、06:00 起跑的会话直接可用；`ls` 时已在就不必再等。引用时注意它自身的时间戳口径（如「稳定币占比 7.62」是 11-13 收盘快照），与订阅端盘中的 <span>7.67</span> 不完全一致，两处并存时各自注明口径，不要互相替换。
 
 ---
 
@@ -290,7 +291,7 @@ miniflux mark <id1> <id2> ... --status read
 </html>
 ```
 
-**常用主题划分（参考，按当天素材调整；科技科研前沿 + 地缘政治 + 人文 + 批判监督各至少一段）**：① AI 军备竞赛与人才洗牌 ② 写代码的人在想什么 ③ 电脑越来越贵 ④ 科技科研前沿 ⑤ 地缘政治与世界大事 ⑥ 人文与社会 ⑦ 直面批判 ⑧ 区块链与加密市场（用户明确要求必须有）⑨ 期权与市场走势（通俗版，当天有期权日报时必有）⑩ 一周回顾。**顺序只是参考**：段落数按素材定，5–9 个主题段都正常，编号顺延。硬约束只有两条——**一周回顾永远是最后一段**；有期权日报时**期权段紧邻一周回顾之前**。
+**常用主题划分（参考，按当天素材调整；科技科研前沿 + 地缘政治 + 人文 + 批判监督各至少一段）**：① AI 军备竞赛与人才洗牌 ② 写代码的人在想什么 ③ 电脑越来越贵 ④ 科技科研前沿 ⑤ 地缘政治与世界大事 ⑥ 人文与社会 ⑦ 直面批判 ⑧ 区块链与加密市场（用户明确要求必须有）⑨ 期权与市场走势（通俗版，当天有期权日报时必有）⑩ 一周回顾。**顺序只是参考**：段落数按素材定，5–9 个主题段都正常，编号顺延。**改编号时一定要整段改**：本次起草时把期权段误写成「④」、一周回顾留成「⑩」，脚本只改了后两处标题，结果同一份 HTML 里出现两个「④」。收尾务必 `grep -o '<h3>[^<]*</h3>'` 把编号列出来对一遍。硬约束只有两条——**一周回顾永远是最后一段**；有期权日报时**期权段紧邻一周回顾之前**。
 
 **Polymarket 不单列**：赔率写进对应段的 `.odds` 块，紧跟该主题 card；只有盘口本身构成当天新闻时才新增「预测市场」段。
 
@@ -353,6 +354,7 @@ miniflux mark <id1> <id2> ... --status read
 | 新开的个人事件盘开盘就是 50% 左右 | 名人丑闻类盘（实测「黄仁勋 12-31 前辞职或被免职」与「黄仁勋离婚」当日新开）开盘 <span>49.5%</span> 只是无流动性时的 50/50 初始值，几小时内被交易到 14.5%–24.5%。这类盘 **`history` 的 `first` 是开盘值、`last` 是当前值**，写法是「开盘 X% → 现在 Y%」，不能当成「一周前 X%」；`pointCount` 只有几十到两百多个也要注明 |
 | 复核时同一事件的成交量与档位一次跳很多（实测黄仁勋盘 24h 成交 36.7 万→203.4 万、12-31 档 63.0%→73.5%） | 这不是错读，而是该类新开名人盘在调查/听证会消息期流动性暴涨。**复核一律用 `event <id> --fields volume24hr,markets` 一次取回 volume 与档位**，cap 与各行同源；差值超 20 个百分点就整篇重写该段（正文、`.odds`、一周回顾三处一起改），别只改 `.odds` |
 | 阶梯盘里「未来日期档」显示 0.0% 实际已关闭 | 事件 `closed=false` 时其阶梯档仍可能 `markets[].closed == true`、price 归零（整条阶梯随事件结算）。**只引用 `markets[].closed == false` 的子市场**，归零档不能写成「市场认为 0%」 |
+| 下跌阶梯盘（dip-to）在窗口内逐档结算成 Yes | 价格一路下探时，`markets[].closed == true` 且 `price == 1` 的档是**已经发生的当场结算**，不能当活跃盘引用（实测 11/9–15 周盘口里 74,000、72,000、70,000、68,000 四档全部结算为 Yes，只剩 66,000 及以下还在交易）。写法是「本周已经跌到 68,000，下一档 66,000 的市场定价是 19.4%」，`.odds` 里逐档过滤 `closed` 再取，别把已结算的 1 当 100% 概率写进活跃行 |
 | 整条阶梯已结算为 No，只剩最早的几档停在 Yes | 这不是「无数据」，而是**事件已发生**的硬证据（实测美伊「有效停火」系列 11-08/15/30、12-31 四档全结算为 No，仅 11-05、11-06 停在 Yes）。确认方式：`polymarket market <子市场 slug>` 读 `umaResolutionStatus=resolved` 与 `description`（本例：No = 美国对伊朗发动空袭或地对地导弹打击）。写法是「某系列从某档起全部结算为 No，结算规则把 No 定义为……」——引结算规则，不替它下因果结论；`.odds` 里该组行写 `0%` 并注明「已结算」 |
 | 同一主题下并列着几组判定标准不同的阶梯盘 | 别把「美伊有效停火」与「以色列—伊朗停火」当成同一个盘（实测同一天前者从 11-08 档起全结算为 No，后者 11-15 档仍有 86.5% 定价 Yes，一周前是 66.5%）。引用前先读 `description` 里的判定主体（美方对伊朗 / 以伊互相），两组方向相反本身就是可写的新闻点：一场冲突越线，另一场还在维持 |
 | 把已结算盘口当活跃市场写 | `events --open` 只保证 `closed=false`，**不代表 `endDate` 未过**；引用前逐条核对 `endDate`。`search`/`event` 更可能返回已关闭市场 |
@@ -361,6 +363,7 @@ miniflux mark <id1> <id2> ... --status read
 | 热点榜重跑时同题事件掉出前 20 / slug 带 `ptptpt` 后缀 | 不要依赖「榜单里还查得到」。稳定取法：① `polymarket event <数字 id>`（把榜单 id 缓存下来）；② 用榜单给的**完整 slug**（形如 `us-iran-ceasefire-continues-throughptptpt`），去掉 `ptptpt` 会报 not found。`event` 的 `markets[]` 会混入大量已到期历史档，按 question 里的日期精确匹配。**实测同一早上的两次榜单几乎完全换人**（缓存过的 9 个事件全部掉出前 20），所以首次拉取就把事件 `id` 抄进笔记，复核一律走 `event <id>` |
 | `history <slug>` 报 `Expecting value: line 1 column 1` | 大多是 slug 不完整：阶梯盘的子市场 slug 带数字后缀（如 `israel-x-iran-ceasefire-continues-through-december-31-415`），去掉后缀就报错。**一律把 `event <id> --fields markets` 返回的 `slug` 原样传进去** |
 | `history` 的 `pointCount: 0` / 猜测 slug 的非 JSON 报错 | 无成交即无历史点，`first`/`last` 为 `null`，不写「一周变化」；slug 不存在会报 `Expecting value: line 1 column 1`。**一律先 `event <id> --fields markets` 读出 `markets[].slug` 原样使用** |
+| 复核时赔率整体小幅漂移（实测停火 15 日档 95.9%→96.5%、比特币 67,500 档 80.5%→83.5%、Anthropic 上市市值中档 46.8%→44.5%、Fed 12 月加息 50bp 档 8.2%→7.0%） | 半小时到一小时的正常波动，不是错读。**发布前用同一批 `event <id> --fields volume24hr,title,markets` 重取一次，cap 与每行一起改写**；同时正文里出现的同一数字（含一周回顾）也要一并对齐 |
 | 重跑热点榜时事件级 `volume24hr` 整体回落 | 属滚动 24 小时窗的正常现象（实测同一天内以伊停火盘 85.2 万→77.5 万、封锁盘 52.7 万→44.3 万）。**`cap` 与各行必须用同一次 `event <id> --fields volume24hr,title,markets` 取回后统一改写**，别只改行不改 cap |
 | `.odds` 的 cap（事件级成交量）与各行来自不同时刻 | 用 `polymarket event <id> --fields volume24hr,title,markets` **一次取回**成交量与全部子市场赔率，cap 与行同源；分两次取（先 title/volume、再 markets）会在中间隔一两分钟，阶梯盘足以挪 1–3 个百分点 |
 | `event <slug>` 用猜测的 slug 会静默命中旧年份市场或输出空 | 猜 slug 可能命中上一年盘口，多市场事件则输出空。**一律先用 `search "<关键词>"` 拿到当年 slug 与赔率，再核对 `endDate` 年份**；复核也用 search。AI 模型盘（事件级 24h 成交约 $10 万）不在 `--min-liquidity 50000` 的热点榜里，必须单独 search |
@@ -375,7 +378,7 @@ miniflux mark <id1> <id2> ... --status read
 
 **通则**：HN 帖一律用 `top 100` 输出里的 `url` 字段，按标题重拼路径或改日期会 404（实测 `quantamagazine.org` 改日期直接 404）。站点反爬会变，**任何「抓不到」的结论都只在当次有效，先试再判死**。
 
-- **习惯性抓不到**（付费墙/反爬/JS）：`bloomberg` `wsj` `reuters`(401) `economist` `ft.com` `nytimes.com` `cbsnews` `aljazeera` `apnews.com`(403) `forums.spacebattles.com`(403) `businessinsider.com` `fortune.com` `seattletimes.com` `niemanlab.org` `thenews`、`tomshardware` `techpowerup.com` `techspot.com` `synopsys.com` `qualcomm.com` `pcmag.com`、`newscientist` `sciencealert` `science.org`(403) `pnas.org/doi/...`(403) `*.onlinelibrary.wiley.com`、`yahoo` `reddit.com` 帖子页、`github.com` 的 issue/讨论页与 `tree/<分支>/<子目录>` 页（**单条 issue 页实测可抓，用 `text.find('Issue body actions')` 定位；仓库 README 多数可抓但部分只回仓库头**）、`discourse.haskell.org` 系（Discourse 实例的帖子页只回 `<style/>` 标签串，含 `discuss.python.org`；遇讣告/公告类帖改抓同一事件的 LWN 转载或维基百科条目取硬事实）、`statmodeling.stat.columbia.edu`、`aymannadeem.com`、`thediff.co`、`substack` 付费页、`jezebel.com`、`frogandtoad.ai`、`exfilweights.org`、`1011now.com`、`woodcentral.com.au`、`cpr.dk`、`debugbear.com`、`ajmoon.com`、`classaction.org`、`radar.cloudflare.com`(403)、`status.yandex.cloud`(SmartCaptcha)、`thehistoryblog.com`、`ua.news`、`deepmind.google/models/...`、`theatlantic` 系、`www.tesla.com`(403)、`themarshallproject.org`(403)、`equator.org`(500)、`pinecoder.dev`、`religionnews.com`、`arkm.com` 实体页(403)、`data.stackexchange.com`(403)、`visitnorway.com`(403)、`nurse.org`、`binarysecurity.no`、`progressives.house.gov` 新闻稿、`huggingface.co` 模型页（只回平台 JSON）、`cve.org` 记录页（只回一行标题，技术细节在讨论区与厂商公告里，只能按分/评论写）、`pwn.college` 首页（只回平台介绍，无文章正文）、`solarpowerworldonline.com`、`theranos.world`、`apiiro.com/blog`(403)、`openai.com`(403)、`*.onlinelibrary`、`phoronix.com`、`lamont.columbia.edu`、`hy.tencent.ai/research/...`、`cnn`/`euronews` 视频页、`starlink.com` 产品页（返回 `text: ""`，只留标题与讨论）。
+- **习惯性抓不到**（付费墙/反爬/JS）：`bloomberg` `wsj` `reuters`(401) `economist` `ft.com` `nytimes.com` `cbsnews` `aljazeera` `apnews.com`(403) `forums.spacebattles.com`(403) `businessinsider.com` `fortune.com` `seattletimes.com` `niemanlab.org` `thenews`、`tomshardware` `techpowerup.com` `techspot.com` `synopsys.com` `qualcomm.com` `pcmag.com`、`newscientist` `sciencealert` `science.org`(403) `pnas.org/doi/...`(403) `*.onlinelibrary.wiley.com`、`yahoo` `reddit.com` 帖子页、`github.com` 的 issue/讨论页与 `tree/<分支>/<子目录>` 页（**单条 issue 页实测可抓，用 `text.find('Issue body actions')` 定位；仓库 README 多数可抓但部分只回仓库头**）、`discourse.haskell.org` 系（Discourse 实例的帖子页只回 `<style/>` 标签串，含 `discuss.python.org`；遇讣告/公告类帖改抓同一事件的 LWN 转载或维基百科条目取硬事实）、`statmodeling.stat.columbia.edu`、`aymannadeem.com`、`thediff.co`、`substack` 付费页、`jezebel.com`、`frogandtoad.ai`、`exfilweights.org`、`1011now.com`、`woodcentral.com.au`、`cpr.dk`、`debugbear.com`、`ajmoon.com`、`classaction.org`、`radar.cloudflare.com`(403)、`status.yandex.cloud`(SmartCaptcha)、`thehistoryblog.com`、`ua.news`、`deepmind.google/models/...`、`theatlantic` 系、`www.tesla.com`(403)、`themarshallproject.org`(403)、`equator.org`(500)、`pinecoder.dev`、`religionnews.com`、`arkm.com` 实体页(403)、`data.stackexchange.com`(403)、`visitnorway.com`(403)、`nurse.org`、`binarysecurity.no`、`progressives.house.gov` 新闻稿、`huggingface.co` 模型页（只回平台 JSON）、`cve.org` 记录页（只回一行标题，技术细节在讨论区与厂商公告里，只能按分/评论写）、`pwn.college` 首页（只回平台介绍，无文章正文）、`solarpowerworldonline.com`、`theranos.world`、`apiiro.com/blog`(403)、`openai.com`(403)、`*.onlinelibrary`、`phoronix.com`、`lamont.columbia.edu`、`hy.tencent.ai/research/...`、`cnn`/`euronews` 视频页、`starlink.com` 产品页（返回 `text: ""`，只留标题与讨论）、`fly.faa.gov/adv/...` 通告页（只回「Invalid/Missing Input Data」错误页，通告内容改由 CNBC 等媒体稿补）、`status.cloud.microsoft/`（只回标题「Microsoft service health status」）、`axios.com`(403)、`freightwaves.com`（slug 不合即 404）。
 - **Mastodon / mathstodon 实例**：`text` 为空，优先改抓帖里链出的独立站点（§2.2）。
 - **`deepmind.google/blog/...` 可抓，但返回的 `title` 可能是另一篇文章**（实测抓 AlphaProof Code 正文时 `title` 给的是 Signal 验证那篇的标题）：正文从正文标题第二次出现处截取，标题以正文为准，别按 `title` 字段写。
 - **同一站点要分开判断**：`apple.com` 产品页可抓、`newsroom` 抓不到；`blog.google` 模型发布页可抓、`research` 页只回导航；`anthropic.com` 模型/研究页可抓，而同一夜的 `openai.com` 403——不要按「官方博客一律抓不到」处理。
@@ -395,7 +398,7 @@ miniflux mark <id1> <id2> ... --status read
 | 同夜双发 / 同事件多帖霸榜 | 合并为一条头条叙事：取分数与讨论量更高且正文可抓的帖为题，stats 注明同事件另一帖与分值，摘要并列双方口径 |
 | 榜首帖常是区块浏览器/数据查询页 | 应用外壳抓不到，只在标题里给出一个金额或曲线。金额口径并列同事件的其他帖子，统计数字改从订阅端同题报道取，并注明该页未抓取 |
 | 写作耗时较长时复核要重跑两次以上 | 先把正文所有「分/N 评论」用正则列出来，对着最新榜逐条核；掉榜帖注明「刚掉出前 100，分数取首次拉取」，不要因 MISSING 就删引用；头条 stats 行同样要改 |
-| 发布前复核全部分数 | 重跑 `top 100`，用「标题→(score, descendants)」字典 diff 正文引用的每条帖（含次级帖与头条 stats 行）。**用标题子串匹配且子串要够独特**：`HackerTube` 会同时命中 `HackerBooks – HackerTube…`；被批评的帖子标题里会引用原帖全名而互为子串。改用前 15–20 字符前缀、`str.startswith` 或按 `url` 区分；HN 会改写/截断标题，全等匹配会把仍在榜的帖误报 MISSING |
+| 发布前复核全部分数 | 重跑 `top 100`，用「标题→(score, descendants)」字典 diff 正文引用的每条帖（含次级帖与头条 stats 行）。**同一帖在写作的一两个小时内分数可能接近翻倍**（实测 FAA 停飞帖 488→881 分、评论 199→512，rank 始终第 1），且两次拉取之间榜尾会整批换人：一律以发布前最后一次拉取的数为准，头条 stats 行同样改用最终值。**用标题子串匹配且子串要够独特**：`HackerTube` 会同时命中 `HackerBooks – HackerTube…`；被批评的帖子标题里会引用原帖全名而互为子串。改用前 15–20 字符前缀、`str.startswith` 或按 `url` 区分；HN 会改写/截断标题，全等匹配会把仍在榜的帖误报 MISSING |
 | rank 号会大幅挪动 | 正文写了「第 N 位」时，rank 与分数一律按**最后一次拉取**写。改动十几处时用一次性 python 脚本批量替换：`(旧子串, 新子串)` 列表，每处先 `assert h.count(old)==1` 再 `replace`，任何一处不为 1 立即报错 |
 | HN 帖标题被改写 / 榜尾掉榜 / 连字符被替换 | 按标题 + URL 识别同一帖，rank 仅参考。**HN 会把 ASCII 连字符换成 U+2011**，用含连字符的子串会判 MISSING，改用不含连字符的短子串。`top 100` 偶返 99 条、个别 Ask/文本帖无 `url` 键属正常，解析用 `x.get('url','')`；已掉榜帖用首次拉取值或省略分数 |
 
