@@ -124,7 +124,6 @@ miniflux entry <id>    # 单篇全文（HTML），正则去标签
 
 ### 2.6 期权日报输入（可选，存在就必须用）
 
-**周日之外的“本日不运行”只有两种情况**：`0 5 * * 2-6` 的 cron 在周日、周一两个清晨都不跑。除此之外只要 `ls` 到文件就直接用，不必等。
 
 `briefing-playbook/options-briefing-YYYY-MM-DD.md`（由 `options-briefing-playbook.md` + `run-options-briefing.sh` 生成，通常 05:00 执行）固定含 `## 摘要卡` 与 `## 供简报引用（通俗结论）` 两个锚点。
 
