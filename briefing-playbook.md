@@ -87,6 +87,8 @@ polymarket search "<关键词>" --limit 5           # events[].markets[] 直接�
 9. **BTC / USDT.D 收盘价可用 `tradingview` CLI 交叉印证**（`.agents/skills/tradingview/bin/tradingview`，不属于三个数据源）：`tradingview candles BTCUSD --tf 1d --count 8`、`tradingview candles "CRYPTOCAP:USDT.D" --tf 1d --count 8`。两个坑：输出前有一行非 JSON 表头（先截到第一个 `{`）；数据键是 `candles` 不是 `bars`。日线最后一根是已收盘的上一交易日（看 `coverage.last`），写「现价」用小时线（`--tf 1h --count 2`）或订阅端快讯。
 10. **AI 主题有现成同题盘口**：`polymarket search "AI model"` 返回「哪家公司月底/年底拥有最佳 AI 模型」系列（候选 Google、Anthropic、OpenAI、xAI、DeepSeek），可直接进 AI 段的 `.odds`；另有「Anthropic IPO by __?」阶梯盘，`polymarket event <id> --fields markets` 一次列出全部时间档。
 11. **同题盘口的完整取法（本次实测）**：AI 模型盘要走 `search "best AI model"`（不是 `"AI model"`），返回「月底 / 年底」两个事件 + 「Best AI model on November 23/30」逐日盘；`search "NVIDIA"` 一次给回归阶梯盘、继任盘、内外候选盘四个事件。**`search` 输出里同题事件可能同时存在旧年份与当年，一律按 `endDate` 判断。**
+12. **指数收盘/盘中点位用 `tradingview` 取时要注意周期与延迟（本次实测）**：`SP:SPX`、`NASDAQ:NDX`、`DJ:DJI`、`NASDAQ:IXIC`、`TVC:VIX` 的 `--tf 1d` 最后一根在盘中仍是**上一交易日**（`coverage.last` 停在 11-19），要拿当日收盘/当前值必须走 `--tf 15|30|60 --count 200~400`；`--tf 5` 对指数返回 `NO_DATA`（只有日线可用），`TVC:GOLD`/`TVC:SILVER`/`BTCUSD`/`CRYPTOCAP:USDT.D` 则 5 分钟到日线都能取。个股（`NASDAQ:NVDA`、`NASDAQ:ANT` 等）`--tf 1d` 与 `15m` 都能当天取到。一律加 `--no-cache` 拿最新值，`as_of` 字段是数据时间戳。
+13. **`tradingview` 只用来交叉印证，不替代订阅端口径**：金十的「纳指跌幅扩大至 5%」这类盘中快讯与指数实际收盘可能差几百点，写正文以最后一次 `--tf 15/30` 读数为准，并在 footer/统计里不写「收盘」二字；「抹平全年涨幅」这类定性说法必须同时有订阅端文字报道（如 `NBC` 标题）与指数读数两条支撑。
 
 ### 2.4 阅读正文的策略
 
@@ -415,6 +417,7 @@ miniflux mark <id1> <id2> ... --status read
 |---|---|
 | 具体数字/细节无法溯源 | 用「全窗口正文语料 grep」判定：同一条分页逻辑把 `--compact` 换成 `--compact --plain-text` 再拉一份（两天窗约 9 次请求、一周窗约 16 次，几秒），落盘 `/tmp/mf_pt.json`、`/tmp/mf_week_pt.json` 后本地 grep。**关键词用最短可辨识短语**，**并把两天窗与一周窗语料合并后再判**。确实搜不到就改写为可验证的等价表述 |
 | 单一来源的重大科学宣称（厂商官方发布，无第三方印证） | 写成「宣称」并交代验证状态：逐项列宣称内容 + 形式化/专家审查情况 + 仍需学术界独立确认 + 配一条反对意见；不写成已确立结果 |
+| 一天内出现两份同题证明 / 同一命题被两方宣称解决 | 两份都要写，并交代各自的验证状态与作者身份（本次：Alpöge 的 Lean 代码由 Claude 生成、作者自称尚未完全读懂、无独立复核；Masullo 的草稿纯人类、Brian Conrad 已审数月、Ravi Vakil 提前公开）。**同一命题的两份宣言并列，等于「未确认」，不能把其中任一份写成结果**。HN 上同题多帖并存时按分数与讨论量各取一条，并在 stats 里并列两个分数 |
 | 把「机构前瞻」当结果 | 决议/数据类事实只采信**发布时点晚于事件本身**的报道，并检查措辞有无「预计/料/前瞻/机构预测」。前瞻稿只能写成「市场预期」，投票比例、决议措辞只在决议后的报道里取 |
 | 选举日期、指数点位这类日历事实被写成想当然 | 中期选举投票日是 **11 月 3 日**（多数快讯写「当地时间 11 月 3 日投票结束」，也有稿子按计票/揭晓日写 11 月 4 日）；写「11 月 N 日选举」前先在全窗口语料 grep 一次投票日，别用「结果揭晓日」。同类：09:30 开盘时段发布的行情快讯是**盘中**读数，收盘点位只在标题含「收盘」的稿子里（金十的「金十图示…（美股收盘）」是图片，正文为空，取不到数） |
 | 单笔支出/投入的金额在不同源里差一倍 | 政治捐款天然分层（直接捐、PAC、其他渠道），各机构估算不同。**写法是给区间并说明原因**，不要挑一个当定论，也不要写「据报约 X」含糊过去 |
