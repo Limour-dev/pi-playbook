@@ -89,7 +89,8 @@ polymarket search "<关键词>" --limit 5           # events[].markets[] 直接�
 11. **同题盘口的完整取法（本次实测）**：AI 模型盘要走 `search "best AI model"`（不是 `"AI model"`），返回「月底 / 年底」两个事件 + 「Best AI model on November 23/30」逐日盘；`search "NVIDIA"` 一次给回归阶梯盘、继任盘、内外候选盘四个事件。**`search` 输出里同题事件可能同时存在旧年份与当年，一律按 `endDate` 判断。**
 12. **`search "Anthropic"` 一次给四组同题盘**（本次实测）：`Anthropic closes below IPO price ($83) by...?`（逐日/逐月阶梯）、`Anthropic announces a Millennium Prize solution by...?`、`Anthropic announces bankruptcy by...?`、`When will Anthropic be added to the S&P 500?`；配合 `search "best AI model"` 的模型盘，金融与科研两条线都能落到 `.odds`。同一事件的 IPO 首日成交量盘若显示 `closed` 且某档 100%，是已结算档，不进活跃行。
 12. **周末与非交易时段：指数只有日线可用，且日线最后一根就是上周五收盘**（本次 2026-11-22 周日 06:00 实测：`SP:SPX`/`NASDAQ:NDX`/`DJ:DJI`/`NASDAQ:IXIC`/`TVC:VIX`/`TVC:GOLD`/`TVC:SILVER` 的 `--tf 30` 全部返回 `NO_DATA`，`--tf 1d` 最后一根停在 11-20）。`BTCUSD`/`ETHUSD`/`CRYPTOCAP:USDT.D` 周末照常每小时一根，写「现价」用 `--tf 1h`。周日简报的行情段因此只能写「上一交易日收盘 + 加密实时」，不要在指数上写「今日」或「收盘」以外的措辞。
-13. **指数收盘/盘中点位用 `tradingview` 取时要注意周期与延迟（本次实测）**：`SP:SPX`、`NASDAQ:NDX`、`DJ:DJI`、`NASDAQ:IXIC`、`TVC:VIX` 的 `--tf 1d` 最后一根在盘中仍是**上一交易日**（`coverage.last` 停在 11-19），要拿当日收盘/当前值必须走 `--tf 15|30|60 --count 200~400`；`--tf 5` 对指数返回 `NO_DATA`（只有日线可用），`TVC:GOLD`/`TVC:SILVER`/`BTCUSD`/`CRYPTOCAP:USDT.D` 则 5 分钟到日线都能取。个股（`NASDAQ:NVDA`、`NASDAQ:ANT` 等）`--tf 1d` 与 `15m` 都能当天取到。一律加 `--no-cache` 拿最新值，`as_of` 字段是数据时间戳。
+13. **同一批指数在同一时点取到的最后一根 K 线可能不是同一时刻（11-25 实测）**：`--tf 15` 下 `SP:SPX`/`DJ:DJI`/`TVC:VIX` 最后一格是美东 `16:00`（收盘那格），而 `NASDAQ:NDX`/`NASDAQ:IXIC`/`NASDAQ:NVDA`/`NASDAQ:ANT` 停在美东 `15:30`，差半小时。写「收盘」要与 `coverage.last` 逐个对齐，不能假定同一批指数时间戳相同。个股 `--tf 5` 在美东收盘后数小时返回无 `candles`（`KeyError: 'candles'`），要当天值用 `--tf 15/30/60`。
+14. **指数收盘/盘中点位用 `tradingview` 取时要注意周期与延迟（本次实测）**：`SP:SPX`、`NASDAQ:NDX`、`DJ:DJI`、`NASDAQ:IXIC`、`TVC:VIX` 的 `--tf 1d` 最后一根在盘中仍是**上一交易日**（`coverage.last` 停在 11-19），要拿当日收盘/当前值必须走 `--tf 15|30|60 --count 200~400`；`--tf 5` 对指数返回 `NO_DATA`（只有日线可用），`TVC:GOLD`/`TVC:SILVER`/`BTCUSD`/`CRYPTOCAP:USDT.D` 则 5 分钟到日线都能取。个股（`NASDAQ:NVDA`、`NASDAQ:ANT` 等）`--tf 1d` 与 `15m` 都能当天取到。一律加 `--no-cache` 拿最新值，`as_of` 字段是数据时间戳。
 14. **`tradingview` 只用来交叉印证，不替代订阅端口径**：金十的「纳指跌幅扩大至 5%」这类盘中快讯与指数实际收盘可能差几百点，写正文以最后一次 `--tf 15/30` 读数为准，并在 footer/统计里不写「收盘」二字；「抹平全年涨幅」这类定性说法必须同时有订阅端文字报道（如 `NBC` 标题）与指数读数两条支撑。
 
 ### 2.4 阅读正文的策略
@@ -139,7 +140,7 @@ miniflux entry <id>    # 单篇全文（HTML），正则去标签
 - **周一按设计没有期权日报**：cron 是 `0 5 * * 2-6`（周二至周六），周日与周一两个清晨都不跑，所以周一的简报天然缺 ⑨ 段，主题顺延到 ⑨ 一周回顾。不要为它等待或当成异常。**周日同理**（本次 2026-11-15 周日 06:00 起跑，`ls options-briefing-2026-11-15.md` 与 `run-options-2026-11-15.log` 都不存在，不是失败），此时段落编号顺延为 ⑨ 区块链/加密、⑩ 一周回顾，footer 写明「期权日报本日不运行」。
 - 同一结论昨天已引用过：只写变化（翻转/触发/兑现），不复述。
 - **期权日报比简报晚落盘也照常引用**：本次 05:51 写出、06:00 起跑的会话直接可用；`ls` 时已在就不必再等。引用时注意它自身的时间戳口径（如「稳定币占比 7.62」是 11-13 收盘快照），与订阅端盘中的 <span>7.67</span> 不完全一致，两处并存时各自注明口径，不要互相替换。
-- **05:00 的期权日报可能 06:11 才落盘，起跑时 `fuser` 仍持有日志**：本次 06:00 起跑、`options-briefing-2026-11-19.md` 不存在且 `fuser` 显示 `bash→npm exec→sh→pi` 持有 `run-options-2026-11-19.log`，06:11 日志才写（11-24 又一次：06:00 起跑时文件不存在、`fuser` 仍持有，06:07 落盘 67.6K，写成 ③–⑧ 后再 `ls` 即可用） `产物: … (86821 bytes) / 执行结束 脚本 exit=0`。**改法：先写 ①–⑩（与期权无关的主题），临写 ⑨ 前再 `ls` 一次**；只要末行已是 `产物: …bytes` 就直接引用，不必再等第二轮。引用时用它自己的口径（如 10 年期「5.066%」），正文里的同指标先于它抓取的部分要回改成它的值，两处不混算。
+- **05:00 的期权日报可能 06:11–06:30 才落盘，起跑时 `fuser` 仍持有日志**：本次 06:00 起跑、`options-briefing-2026-11-19.md` 不存在且 `fuser` 显示 `bash→npm exec→sh→pi` 持有 `run-options-2026-11-19.log`，06:11 日志才写（11-24 又一次：06:00 起跑时文件不存在、`fuser` 仍持有，06:07 落盘 67.6K，写成 ③–⑧ 后再 `ls` 即可用） `产物: … (86821 bytes) / 执行结束 脚本 exit=0`（11-25 再晚一档：06:00 起跑、06:27 文件仍不存在、06:30 才落盘 69.4K，说明 05:00 起跑的期权日报最晚可到 06:30）。**改法：先写 ①–⑩（与期权无关的主题），临写 ⑨ 前再 `ls` 一次**；只要末行已是 `产物: …bytes` 就直接引用，不必再等第二轮。引用时用它自己的口径（如 10 年期「5.066%」），正文里的同指标先于它抓取的部分要回改成它的值，两处不混算。
 
 ---
 
@@ -378,6 +379,7 @@ miniflux mark <id1> <id2> ... --status read
 | `.odds` 的 cap（事件级成交量）与各行来自不同时刻 | 用 `polymarket event <id> --fields volume24hr,title,markets` **一次取回**成交量与全部子市场赔率，cap 与行同源；分两次取（先 title/volume、再 markets）会在中间隔一两分钟，阶梯盘足以挪 1–3 个百分点 |
 | `search` 返回同名不同年份的两条事件 | 实测「Bitcoin price on November 16?」同时返回 2026 与 2025 两条，2025 那条 `volume24hr` 为 `null`、价格停在历史结算值。**按 `endDate` 年份取当年那条，`null` 成交量不进算术**（同日另可用「November 16-22」周盘给区间赔率） |
 | `event <slug>` 用猜测的 slug 会静默命中旧年份市场或输出空 | 猜 slug 可能命中上一年盘口，多市场事件则输出空。**一律先用 `search "<关键词>"` 拿到当年 slug 与赔率，再核对 `endDate` 年份**；复核也用 search。AI 模型盘（事件级 24h 成交约 $10 万）不在 `--min-liquidity 50000` 的热点榜里，必须单独 search |
+| 阶梯盘里同一问句重复出现、价格差几十个百分点 | 实测「Will Bitcoin reach $62,500 in November?」在同一事件里出现 4 次，slug 分别带 `-from-november-20`/`-from-november-23` 等后缀，是不同创建日期各自开盘的盘口：旧的几条已 `closed=true`、price 停在结算值，只有最新创建那条在活跃交易（本次 52.5%）。**取活跃档一律看 `closed == false`，并选 slug 后缀对应最新创建日期的那条**；写成「市场认为 X%」时若取错，偏差可达数十个百分点。 |
 | 取当年事件用数字 id 更稳，但长周期价格盘有重复矛盾子市场 | `polymarket event <id>` 稳定拿回当年事件。但长周期盘（`what-price-will-bitcoin-hit-before-2027`）同一问句会出现两行且数值矛盾（已结算旧行与活跃行并存），事件内同一 question 出现两次即按可疑处理。只用取值唯一的问题，或改引用当日阶梯盘 |
 | 子市场 `endDate` 为 null | `events` 的 `markets[].endDate` 普遍为 `null`、也有带过期旧日期的；**核对是否过期一律看事件级日期** |
 
@@ -409,7 +411,7 @@ miniflux mark <id1> <id2> ... --status read
 | 同夜双发 / 同事件多帖霸榜 | 合并为一条头条叙事：取分数与讨论量更高且正文可抓的帖为题，stats 注明同事件另一帖与分值，摘要并列双方口径 |
 | 榜首帖常是区块浏览器/数据查询页 | 应用外壳抓不到，只在标题里给出一个金额或曲线。金额口径并列同事件的其他帖子，统计数字改从订阅端同题报道取，并注明该页未抓取 |
 | 写作耗时较长时复核要重跑两次以上 | 先把正文所有「分/N 评论」用正则列出来，对着最新榜逐条核；掉榜帖注明「刚掉出前 100，分数取首次拉取」，不要因 MISSING 就删引用；头条 stats 行同样要改 |
-| 发布前复核全部分数 | 重跑 `top 100`，用「标题→(score, descendants)」字典 diff 正文引用的每条帖（含次级帖与头条 stats 行）。**同一帖在写作的一两个小时内分数可能接近翻倍**（实测 FAA 停飞帖 488→881 分、评论 199→512，rank 始终第 1；本次 Lovable 帖 485→504 分、Starship 帖 208→256 分、415 分钟内仍在爬），且两次拉取之间榜尾会整批换人：一律以发布前最后一次拉取的数为准，头条 stats 行同样改用最终值。**用标题子串匹配且子串要够独特**：`HackerTube` 会同时命中 `HackerBooks – HackerTube…`；被批评的帖子标题里会引用原帖全名而互为子串。改用前 15–20 字符前缀、`str.startswith` 或按 `url` 区分；HN 会改写/截断标题，全等匹配会把仍在榜的帖误报 MISSING |
+| 发布前复核全部分数 | 重跑 `top 100`，用「标题→(score, descendants)」字典 diff 正文引用的每条帖（含次级帖与头条 stats 行）。**同一帖在写作的一两个小时内分数可能接近翻倍**（实测 FAA 停飞帖 488→881 分、评论 199→512，rank 始终第 1；本次 Lovable 帖 485→504 分、Starship 帖 208→256 分、415 分钟内仍在爬），且两次拉取之间榜尾会整批换人：一律以发布前最后一次拉取的数为准，头条 stats 行同样改用最终值。**用标题子串匹配且子串要够独特（且大小写敏感：标题是 `Yes, 17M lines of Lean` 时用小写 `17m lines of Lean` 会误报 MISSING）**：`HackerTube` 会同时命中 `HackerBooks – HackerTube…`；被批评的帖子标题里会引用原帖全名而互为子串。改用前 15–20 字符前缀、`str.startswith` 或按 `url` 区分；HN 会改写/截断标题，全等匹配会把仍在榜的帖误报 MISSING |
 | rank 号会大幅挪动 | 正文写了「第 N 位」时，rank 与分数一律按**最后一次拉取**写。**别把「首页第 1」写进 stats 行**：实测一条 590 分的帖一小时后整条掉出前 100，写法应是「最高到过第一 + 发布前分数/评论」。改动十几处时用一次性 python 脚本批量替换：`(旧子串, 新子串)` 列表，每处先 `assert h.count(old)==1` 再 `replace`，任何一处不为 1 立即报错 |
 | HN 帖标题被改写 / 榜尾掉榜 / 连字符被替换 | 按标题 + URL 识别同一帖，rank 仅参考。**HN 会把 ASCII 连字符换成 U+2011**，用含连字符的子串会判 MISSING，改用不含连字符的短子串。**站点标题也会被整句改写**（实测同一条 apnews 链接从「Outages reported at Bank of America…」被改成「Technical issue at JPMorgan Chase triggers…」），标题 diff 会同时报旧标题 MISSING + 新标题陌生，**复核脚本必须按 `url` 对齐**，只按标题对齐会误判成掉榜。`top 100` 偶返 99 条、个别 Ask/文本帖无 `url` 键属正常，解析用 `x.get('url','')`；已掉榜帖用首次拉取值或省略分数 |
 
