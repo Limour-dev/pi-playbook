@@ -334,6 +334,7 @@ done
 
 | 坑 | 处理 |
 |---|---|
+| 连续两轮逐格敞口完全相同，却复用了同一分钟缓存 | 先比 `exposure_as_of` 与 `provenance.from_cache`；同一快照的重读不能证明稳定。核心轮可让 `scan --gex` 与逐格 `gex` 共用缓存以保持同源同刻，但独立质量复核应对逐格 `gex` 使用 `--no-cache` 并核对抓取时间。若后续整轮超时，用最近一次完整、同窗的数据出表，披露复核中发现的漂移，不用残缺轮次补单项。 |
 | 两个数据源同一指标对不上（QQQ put wall 749 vs 730；GLD EM 1.64% vs 1.52%） | **同一指标只取单一来源**：墙位/flip/max pain 取 `options-gex`，成交量/OI/PCR/±1EM 归一化取 `optioncharts`，各自标注来源与时刻，**不并列进同一张表** |
 | **两源的 `net_gex` 与 `net_exposure` 数值系统性不等**（实测 11-11：SPY og `net_gex` +$315.46M vs oc `net_exposure` +$413.41M；QQQ +$209.52M vs +$267.83M；GLD −$37.39M vs −$39.23M；TLT +$226.78M vs +$204.78M） | **先确认是不是"同一张链、两套公式输入"**：用 `total_oi` 逐只比对（相等即同链），若同链则差异纯粹来自 spot/EM 输入与单位口径，**不是数据错误**。**处置：报告 §0 显式声明这条差，`net_gex` 取 og、`net_exposure` 与 `share_of_abs_total_pct` 取 oc，绝不混进同一个数字里做加减。** 特别注意 **oc 的 `net_exposure` 求和等于 `gex` 命令逐行的 `net_exposure` 之和（11-11 已验证五只全部吻合），所以逐行阶梯只能用 oc，不能用 og。** |
 | `put_wall` 的两源分歧表现为「一个在现价上方、一个在下方」（QQQ 680 vs 713） | 不是矛盾而是**选档口径不同**：og 取「现价下方最近的厚 put 档」、oc 取「put gamma/持仓最大档」。墙位字形沿用 og，但表注+正文写出 oc 那一档的几何位置（在上方则是磁铁）。**oc 的 put wall 落在现价上方时，先确认它是否「最大 put OI 档」——是就按磁铁处理** |
