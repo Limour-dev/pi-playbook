@@ -23,7 +23,7 @@ miniflux entries --status read,unread --after <今天减两天的ISO日期> --or
 ```
 
 - 不用 `--after 2d` 或 `--fields`；日期边界按 UTC 零点算（本地 08:00）。若需补窗口边界的 Nature 批次，可将素材查询起点前移一天，不扩大默认标记范围。
-- 响应为 `{total, entries}`。先探 `total`，再按 `--offset` 分页到真实空页；请求或 JSON 解析失败重试同一页，不能当空页。按 ID 去重并与 `total` 对账；发现漂移或漏页重拉，周窗口即使 `total` 看似封顶也继续翻页。落盘后按 `feed.title` 分组输出，避免终端截断。
+- 响应为 `{total, entries}`。先探 `total`，再按 `--offset` 分页到真实空页；请求或 JSON 解析失败重试同一页，不能当空页。按 ID 去重并与 `total` 对账；发现漂移或漏页重拉；若 `total` 和原始行数稳定、去重后仍少于 `total`，可能是同一发布时间的条目跨页顺序不稳定，改用 `--order id` 分页，仍用相同日期条件，取全后在本地按 `published_at` 排序。周窗口即使 `total` 看似封顶也继续翻页。落盘后按 `feed.title` 分组输出，避免终端截断。
 - 一周回顾另取一周窗口；可只拉一周前到两天窗起点（`--before`），再与两天窗合并去重。用 `--compact --plain-text` 获取两窗正文供本地检索，必要时 `miniflux entry <id>` 查全文、链接或 `created_at`。不要用 `miniflux search` 的空结果判定没有其他来源。
 - 昨日终点取窗口中已读条目的最新 `published_at`，不要假定是 06:00。重点看终点之后的未读；更早的未读按 feed 复查，深度稿读正文并对照昨日 HTML，补未覆盖的实质内容；迟入库的 Nature 等用 `created_at` 判断。快讯和聚合旧稿先扫标题。历史成品不在本地时，从远端取回最近两篇。
 - 快讯通常扫标题；科研、深度报道、监督稿及金十的科技/中东/俄乌每日综述读正文，提取一两个硬事实。跳过金十模板、图示和提醒。综述未到点或节假日缺期，用最新一期加即时快讯；仅有导语或标题就按可证内容写。单源断更先看 `miniflux feeds` 的 `parsing_error_count`，确属解析故障就在对应段及 footer 注明最后入库日期，并换源印证。
