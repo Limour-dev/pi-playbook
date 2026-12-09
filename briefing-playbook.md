@@ -51,7 +51,7 @@ polymarket history <完整子市场slug> --interval 1w
 
 - `events` 不用 `--fields`/`--brief`，`search` 不用 `--fields`。缓存事件 ID；用 `markets[].slug` 原样查单档，不猜后缀。核对年份、问题方向、截止日及 `description` 判定规则；同名档只取能唯一确认的活跃档。
 - 活跃档须事件和子市场均未关闭、有效截止日未过、子档 `umaResolutionStatus` 为空或缺失。日期缺失用另一层核验；两层冲突以具体档的真实截止时间为准，无法确认就不用。剔除争议/提议结算/已结算、事后待结算、占位档及无成交的 50% 初始值。极端报价须复核。当天有新闻价值的已结算档写「结算为是/否」及规则，不作活跃概率。
-- 默认用 `outcomeTokens[].price`（最近成交价）乘 100 写隐含概率，也可用 `price` 的 `midpoint` 并标口径；`bestBid`/`bestAsk` 是挂单，`null` 不是 0。24 小时成交量若用事件级 `volume24hr`，明确注明事件级。周变化只用 `history` 的 `first`/`last`，核对 `timestamp`（Unix 秒）和 `pointCount`；无历史不写，新盘开盘值不能冒充一周前。
+- 默认用子档 `lastTradePrice` 写 Yes 最近成交隐含概率；若与 `outcomeTokens[].price` 不同，按完整 slug 调 `price --outcome Yes` 核验，勿把与挂单中点一致的 `outcomeTokens[].price` 当成交价。也可用 `price` 的 `midpoint` 并明确标口径；`bestBid`/`bestAsk` 是挂单，`null` 不是 0。24 小时成交量若用事件级 `volume24hr`，明确注明事件级。周变化只用 `history` 的 `first`/`last`，核对 `timestamp`（Unix 秒）和 `pointCount`；无历史不写，新盘开盘值不能冒充一周前。
 - 发布前重拉热点榜，并按已引用的事件 ID 一次取回 `volume24hr,title,markets`，避免掉榜漏核；临到期或高波动盘临推再复核。正文、赔率块、周回顾的数字与结论一起更新，成交量与档位用同次快照。
 
 ### 行情与期权（补充）
